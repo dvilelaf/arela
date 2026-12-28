@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# scripts/heavy puts this in front of the real flatpak. `flatpak run` moves its program to a cgroup of its
+# own, out of the memory limit of the job: Blender grew to 16 GiB in a job of 6 (26 Dec 2026). Here the same
+# Blender runs without the flatpak, inside the limit.
+set -euo pipefail
+while [ $# -gt 0 ] && [ "$1" != org.blender.Blender ]; do shift; done
+[ $# -gt 0 ] || { echo "inside heavy only org.blender.Blender runs from flatpak" >&2; exit 2; }
+shift
+exec "$(/usr/bin/flatpak info --show-location org.blender.Blender)/files/blender/blender" "$@"

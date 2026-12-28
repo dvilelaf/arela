@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Offscreen captures.  scripts/ue-shot <map> <camera list> <output folder>
+#   Camera list: one per line, "name east north up azimuth elevation fov" (metres and degrees).
+#   <map>: /Engine/Maps/Entry, the only one so far (the level is made in code).
+#   SHOT_SIZE (default 1920x1080), SHOT_ARGS (extra arguments)
+[ $# -eq 3 ] || { sed -n '2,5p' "$0" >&2; exit 2; }
+map=$1 list=$(readlink -f "$2") out=$(readlink -m "$3")
+. "$(dirname "$(readlink -f "$0")")/ue-env"
+size=${SHOT_SIZE:-1920x1080}
+mkdir -p "$out"
+run_editor 12 "ue-shot-$wt" "$map" "${offscreen[@]}" "-ResX=${size%x*}" "-ResY=${size#*x}" \
+  "-ArelaShots=$list" "-ArelaOut=$out" ${SHOT_ARGS:-} > "$out/log.txt" 2>&1
+ls "$out"/*.png

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The Flatpak bundle of a release: scripts/flatpak <Arela-0.1.0-linux-x86_64.tar.xz> [<Arela-0.1.0.flatpak>].
+# The bundle holds the archive unpacked, so installing fetches nothing but the freedesktop runtime. 8 GiB: the
+# bundle is built in memory while it is compressed (4 GiB killed it at 17:14 on 28 Dec 2026).
+cd "$(dirname "$(readlink -f "$0")")/.."
+# scripts/heavy puts a `flatpak` in front that only lets Blender run; the bundle is built with the real one.
+FLATPAK=$(command -v flatpak) HEAVY_WAIT=${HEAVY_WAIT:-20000} exec scripts/heavy 8 flatpak python3 tools/flatpak/flatpak.py "$@"

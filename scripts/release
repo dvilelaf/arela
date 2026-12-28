@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# The files of a release and their SHA256SUMS. It publishes nothing.
+#   scripts/release <new folder> <.../package/Linux> [<finished file>...]
+# Finished: Arela-<version>-windows-setup.exe and -windows-x64-portable.7z (tools/release/windows), the Flatpak, the trailer.
+cd "$(dirname "$(readlink -f "$0")")/.."
+HEAVY_WAIT=${HEAVY_WAIT:-20000} exec scripts/heavy 4 release python3 tools/release/release.py "$@"

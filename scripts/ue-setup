@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Sends everything Unreal regenerates to ~/.cache/arela/ue/<worktree>/ by symlink. Safe to repeat.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/../unreal/Arela"
+cache=$HOME/.cache/arela/ue/$(basename "$(readlink -f ../..)")
+for dir in Binaries Intermediate Saved DerivedDataCache Build Content/Generated; do
+  mkdir -p "$cache/$dir" "$(dirname "$dir")"
+  if [ -e "$dir" ] && [ ! -L "$dir" ]; then
+    echo "$PWD/$dir is a real folder; move its contents to $cache/$dir and delete it" >&2
+    exit 1
+  fi
+  ln -sfn "$cache/$dir" "$dir"
+done

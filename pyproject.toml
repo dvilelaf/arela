@@ -1,0 +1,39 @@
+[project]
+name = "arela"
+version = "0.1.0"
+description = "Tools for the Arela game (geodata pipeline, Blender scripts)"
+requires-python = ">=3.11"
+dependencies = [
+    "laspy[lazrs]>=2.6",
+    "numpy>=2.4.6",
+    "pillow>=13.0.0",
+    "pyproj>=3.7.2",
+    "scipy>=1.17.1",
+]
+
+[dependency-groups]
+dev = [
+    "diff-cover>=12.0.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pytest-testmon>=2.4.2",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+extend-exclude = ["*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tools"]
+
+[tool.coverage.run]
+source = ["tools"]
+# Blender scripts only run inside Blender, where pytest cannot measure them.
+# sources.py only downloads and look.py only draws pictures that a person judges.
+omit = ["tools/blender/*", "tools/geo/sources.py", "tools/geo/look.py"]
+
+[tool.coverage.report]
+include_namespace_packages = true

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# The woods. Everything goes to ~/.cache/arela/derived/strip (ARELA_DERIVED: another folder) and shots/arboles.
+#   run                   models of the trees, and which one stands where
+#   run plant             only which one stands where, on the ground of now
+#   run floor <folder>    cover.png and colour.png of <folder>/strip, with the litter under its forest.f32
+#   run preview <what..>  a picture with Blender: sheet, levels, hill <scene.npz> [view..] or breeze
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+cd "$root"
+export UV_PROJECT_ENVIRONMENT=$HOME/.cache/arela/venv/$(basename "$root")
+export PYTHONPYCACHEPREFIX=$HOME/.cache/arela/pycache/$(basename "$root")
+export HEAVY_TIMEOUT=${HEAVY_TIMEOUT:-10m}
+cover=$HOME/.cache/arela/data/landcover/wc21.tif # ESA WorldCover 2021, 60 MB
+if [ ! -e "$cover" ] && [ "${1:-all}" != preview ]; then
+  mkdir -p "${cover%/*}"
+  curl -sfL -o "$cover.part" https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N42W009_Map.tif
+  mv "$cover.part" "$cover"
+fi
+case ${1:-all} in
+  all)
+    uv run --locked python tools/trees/grow.py "${ARELA_DERIVED:-$HOME/.cache/arela/derived}/strip/forest"
+    scripts/heavy 4 trees-plant uv run --locked python tools/trees/plant.py ;;
+  plant) scripts/heavy 4 trees-plant uv run --locked python tools/trees/plant.py ;;
+  floor) scripts/heavy 4 trees-plant uv run --locked python tools/trees/floor.py "$2/strip" ;;
+  preview)
+    shift
+    scripts/heavy 6 trees-preview flatpak run "--filesystem=$root:ro" "--filesystem=$HOME/.cache/arela" \
+      org.blender.Blender -b --python-exit-code 1 -P "$here/preview.py" -- "$@" ;;
+  *) sed -n '2,6p' "$0" >&2; exit 2 ;;
+esac

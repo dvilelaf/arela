@@ -1,0 +1,12 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/
+build/
+.venv/
+__pycache__/
+.testmondata
+.coverage
+*.blend1
+unreal/Arela/Content/Generated

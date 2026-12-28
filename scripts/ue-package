@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Packages the Linux game in ~/.cache/arela/ue/<worktree>/package/Linux: a folder that
+# runs by itself with Arela.sh. ARELA_PACKAGE: another folder than package.
+# ARELA_CONFIG=Development: with the console, the log, -dpcvars and ProfileGPU, that Shipping does not have.
+. "$(dirname "$(readlink -f "$0")")/ue-env"
+scripts/ue-build
+package=$cache/${ARELA_PACKAGE:-package}
+HEAVY_TIMEOUT=${HEAVY_TIMEOUT:-90m} scripts/heavy "${UE_PACKAGE_GIB:-12}" "ue-package-$wt" \
+  env "UE-LocalDataCachePath=$HOME/.cache/arela/ue/ddc" \
+  "$ue/Build/BatchFiles/RunUAT.sh" BuildCookRun "-project=$project" -noP4 -utf8output -unattended \
+  -platform=Linux "-clientconfig=${ARELA_CONFIG:-Shipping}" -build -cook -stage -pak -iostore -package \
+  "-stagingdirectory=$package" "-ubtargs=-MaxParallelActions=6 -NoUBA -NoUBALocal" > "$cache/package.log" 2>&1 ||
+  { grep -aE 'Error|ERROR' "$cache/package.log" | head -20; echo "see $cache/package.log" >&2; exit 1; }
+game=$package/Linux/Arela derived=${ARELA_DERIVED:-$HOME/.cache/arela/derived}
+# The ground and all else that the game reads by itself. With their dates: an old footing is not used.
+mkdir -p "$game/Content/Derived"
+(cd "$derived" && cp -pL --parents *m{,_detail,_coastdist,_footing}.{f32,json} limo_ready/tufts.f32 shore/{head,tiles}.f32 \
+  shore/{near,far}.u16 strip/{relief.{f32,json},forest.f32,forest/models.txt,things/{perch.json,solids.bin}} \
+  strip/tiles/{tiles.json,heights.f32,footing.u16} "$game/Content/Derived/")
+cp -rL "$derived/music" "$game/Content/Derived/"
+cp unreal/Arela/Tuning.txt "$game/"
+du -sh "$package/Linux"

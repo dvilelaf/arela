@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# One entry point for every quality check of this repository.
+#
+#   scripts/verify changed            what this branch changed (agents, while working)
+#   scripts/verify changed --staged   what is staged (the pre-commit hook)
+#   scripts/verify full               everything (integration, once per wave)
+#
+# "Changed" is measured from the merge base with the branch's upstream (the
+# integration branch, for an agent's worktree), else the default branch.
+# Do not run this inside scripts/heavy: the C++ step takes that lock itself.
+# No jscpd or semgrep: too slow on this machine.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 2
+
+mode=${1:-changed}
+staged=0; [ "${2:-}" = --staged ] && staged=1
+# 60, not 80: the entry points of the data tools are checked by running them on the real data.
+min_diff_cover=${VERIFY_DIFF_COVER:-60}
+failed=()
+
+# The repository is on a slow, backed-up disk: everything regenerable goes to the cache.
+wt=$(basename "$PWD")
+cache=$HOME/.cache/arela
+export UV_PROJECT_ENVIRONMENT=$cache/venv/$wt
+export RUFF_CACHE_DIR=$cache/ruff/$wt
+export PYTHONPYCACHEPREFIX=$cache/pycache/$wt
+export COVERAGE_FILE=$cache/coverage/$wt
+export TESTMON_DATAFILE=$cache/testmon/$wt
+mkdir -p "$cache/coverage" "$cache/testmon"
+
+run() { # run <label> <command...>: run it, remember a failure, go on
+  local label=$1; shift
+  echo "== $label"
+  "$@" || failed+=("$label")
+}
+
+default_branch() {
+  git symbolic-ref -q --short refs/remotes/origin/HEAD && return
+  local b
+  for b in main master; do
+    git rev-parse -q --verify "$b" >/dev/null && { echo "$b"; return; }
+  done
+}
+if [ "$mode" = full ]; then target=$(default_branch)
+else target=$(git rev-parse -q --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null) || target=$(default_branch)
+fi
+base=$(git merge-base HEAD "${target:-HEAD}" 2>/dev/null)
+
+# "touched" includes deletions (they can break the build); "files" only what still exists.
+if [ "$staged" = 1 ]; then
+  touched=$(git diff --cached --name-only --no-renames)
+  files=$(git diff --cached --name-only --diff-filter=ACMR)
+else
+  untracked=$(git ls-files --others --exclude-standard)
+  touched=$({ git diff --name-only --no-renames "$base"; echo "$untracked"; } | sort -u)
+  files=$({ git diff --name-only --diff-filter=ACMR "$base"; echo "$untracked"; } | sort -u)
+fi
+[ "$mode" = full ] && files=$(git ls-files --cached --others --exclude-standard)
+only() { grep -E "$1" <<<"$files" | tr '\n' ' '; } # changed files matching a regex
+
+# --- Secrets ------------------------------------------------------------------
+leaks() { gitleaks git --no-banner --redact "$@"; }
+if [ "$mode" = full ]; then
+  run secrets leaks
+elif [ "$staged" = 1 ]; then
+  run secrets leaks --pre-commit --staged
+else
+  [ "$base" != "$(git rev-parse HEAD)" ] && run secrets-committed leaks --log-opts="$base..HEAD"
+  run secrets-uncommitted leaks --pre-commit
+fi
+
+# --- C++ core (CMake) ---------------------------------------------------------
+# Without its file there the game compiles on Linux and dies when it starts.
+core_in_unreal() {
+  local f name bad=0
+  for f in unreal/Arela/Source/ArelaCore/Private/arela/*.cpp; do
+    name=$(basename "$f")
+    grep -qxF "#include \"../../ArelaCore/Private/arela/$name\"" "unreal/Arela/Source/Arela/Core/$name" 2>/dev/null ||
+      { echo "unreal/Arela/Source/Arela/Core/$name does not include $f"; bad=1; }
+  done
+  return $bad
+}
+core='^(core/|unreal/Arela/Source/ArelaCore/)'
+if [ "$mode" = full ] || grep -qE "$core|^(\.clang-format|scripts/verify)$" <<<"$touched"; then
+  cppfiles=$(only "$core.*\.(cpp|h)$")
+  build=$cache/core/$wt
+  run core-in-unreal core_in_unreal
+  [ -n "$cppfiles" ] && run cpp-format clang-format --dry-run -Werror $cppfiles
+  run cpp-tests scripts/heavy 4 "verify-$wt" bash -c \
+    'cmake -S core -B "$1" -G Ninja && cmake --build "$1" && ctest --test-dir "$1" --output-on-failure' _ "$build"
+fi
+
+# --- Python (uv) --------------------------------------------------------------
+py() { uv run --quiet --locked "$@"; }
+pytest_ok() { py pytest -q -o cache_dir="$cache/pytest/$wt" "$@"; local s=$?; [ $s -eq 0 ] || [ $s -eq 5 ]; } # 5: nothing selected
+pyfiles=$(only '\.pyi?$')
+if [ "$mode" = full ]; then
+  cov=$(mktemp --suffix=.xml)
+  run py-format py ruff format --check .
+  run py-lint py ruff check .
+  run py-tests pytest_ok --cov --cov-report="xml:$cov"
+  # No report is written while no Python file has been measured.
+  [ -s "$cov" ] && run py-diff-coverage py diff-cover "$cov" --compare-branch="$base" --fail-under="$min_diff_cover" --quiet
+  rm -f "$cov"
+elif [ -n "$pyfiles" ]; then
+  run py-format py ruff format --check $pyfiles
+  run py-lint py ruff check $pyfiles
+  run py-tests pytest_ok --testmon # only the tests whose code changed
+fi
+
+if [ ${#failed[@]} -gt 0 ]; then
+  echo "verify $mode: FAILED: ${failed[*]}" >&2
+  exit 1
+fi
+echo "verify $mode: ok"

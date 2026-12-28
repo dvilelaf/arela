@@ -1,0 +1,8 @@
+*.uasset binary
+*.umap binary
+*.fbx binary
+*.glb binary
+*.blend binary
+*.png binary
+*.wav binary
+*.flac binary

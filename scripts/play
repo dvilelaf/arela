@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Double-click to fly. Plays the packaged game if there is one, else the game in the editor binary.
+. "$(dirname "$(readlink -f "$0")")/ue-env"
+#   scripts/play            full screen (on a 4K screen it draws at 1080p and rebuilds the rest)
+#   scripts/play -windowed  in a window of 1600x900
+# The game chooses the picture inside (FollowTheCard in ArelaGameMode.cpp). The size and the place are those of the main
+# screen: without them it takes the ones of the last time, that may have been a window.
+IFS='x+' read -r wide high left top < <(xrandr --query 2>/dev/null | grep -oP ' primary \K[0-9]+x[0-9]+\+[0-9]+\+[0-9]+') ||
+  { wide=1920 high=1080 left=0 top=0; }
+size=(-fullscreen "-ResX=$wide" "-ResY=$high" "-WinX=$left" "-WinY=$top")
+if [ "${1:-}" = -windowed ]; then size=(-ResX=1600 -ResY=900); fi
+args=(-vulkan "${size[@]}" -nosplash "-ArelaTuning=$repo/unreal/Arela/Tuning.txt" -ArelaTelemetry "$@")
+game=$cache/package/Linux/Arela.sh
+export HEAVY_WAIT=${HEAVY_WAIT:-1200} HEAVY_TIMEOUT=6h HEAVY_PLAYER=1
+if ! flock -n /tmp/verify-heavy.lock true; then
+  notify-send -t 15000 Arela "Un agente está usando la gráfica. El juego se abrirá solo en cuanto termine, normalmente en menos de 10 minutos." 2>/dev/null || true
+elif ! flock -n /tmp/verify-light.lock true || awk '{exit !($1 > 4)}' /proc/loadavg; then
+  notify-send -t 30000 Arela "Abriendo el juego. Ojo: hay otro trabajo en marcha en el ordenador y puede ir a tirones." 2>/dev/null || true
+else
+  notify-send -t 30000 Arela "Abriendo el juego. Puede tardar minuto y medio sin que se vea nada." 2>/dev/null || true
+fi
+rc=0 log=$cache/play.log hang=$cache/hang/$(date +%Y.%m.%d-%H.%M.%S)
+guard() { # guard <program>: if the graphics card hangs, the game goes and the desktop stays
+  mkdir -p "$cache/hang"
+  scripts/gpu-guard "$hang.kernel.txt" "$1" &
+  trap "kill $! 2>/dev/null" EXIT
+}
+if [ -x "$game" ]; then
+  # The last line of Arela.sh starts the program: its name is another in Shipping.
+  guard "$cache/package/Linux/Arela/Binaries/Linux/$(grep -oP 'Binaries/Linux/\K[^"]+' "$game" | tail -1)"
+  scripts/heavy 12 "play-$wt" "$game" "${args[@]}" > "$cache/play.log" 2>&1 || rc=$?
+else
+  [ -e "$cache/Content/Generated/.made" ] || scripts/ue-build
+  guard "$editor $project"
+  run_editor 16 "play-$wt" -game "${args[@]}" > "$cache/play.log" 2>&1 || rc=$?
+fi
+if [ $rc -ne 0 ]; then
+  text="Arela no ha podido abrirse (código $rc)."
+  [ $rc -eq 75 ] && text="El ordenador está ocupado con otro trabajo pesado. Prueba en unos minutos."
+  if [ -e "$hang.kernel.txt" ]; then
+    log=$hang.play.log
+    cp "$cache/play.log" "$log"
+    text="La tarjeta gráfica se ha colgado y he cerrado Arela para no dejarte sin escritorio."
+  fi
+  zenity --error --timeout=60 --text="$text"$'\n'"Detalles: $log" 2>/dev/null || echo "$text" >&2
+fi
+exit $rc

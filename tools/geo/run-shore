@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Bakes the shore field (docs/shore.md) from the ground that the game draws. Again after every change of
+# the strip or of tools/rock/works.py. ARELA_DERIVED: another folder of data, as in tools/geo/build.py.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export UV_PROJECT_ENVIRONMENT=$HOME/.cache/arela/venv/$(basename "$PWD")
+export PYTHONPYCACHEPREFIX=$HOME/.cache/arela/pycache/$(basename "$PWD")
+# scripts/heavy reads the disk with idle priority: bring the rasters to memory first.
+cat "${ARELA_DERIVED:-$HOME/.cache/arela/derived}"/strip/*.{f32,png} >/dev/null
+HEAVY_TIMEOUT=8m scripts/heavy 8 geo-shore uv run --locked python tools/geo/shore.py

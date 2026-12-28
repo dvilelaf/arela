@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Runs the Unreal automation tests of the game (Arela.*).
+. "$(dirname "$(readlink -f "$0")")/ue-env"
+log=$cache/test.log
+run_editor 12 "ue-test-$wt" -game -RenderOffscreen "-ExecCmds=Automation RunTests Arela.;Quit" \
+  -unattended -nullrhi -nosplash -nosound -stdout > "$log" 2>&1 || true
+grep -aE 'Test Completed|LogAutomationController: Error' "$log" || { echo "no test ran: $log" >&2; exit 1; }
+! grep -aqE 'Result=\{(Fail|Error)' "$log"

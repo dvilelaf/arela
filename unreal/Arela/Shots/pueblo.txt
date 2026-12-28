@@ -1,0 +1,12 @@
+# Card L5: Cedeira, its harbour and the two lighthouses. name east north up azimuth elevation fov
+warm_up -11985 -11468 29 223 -14 60
+robaleira_close -11985 -11468 29 223 -14 60
+candieira_close -10206 -4772 96 219 -19 65
+breakwater_50 -11960 -11080 50 318 -20 70
+bridges_60 -10990 -10590 62 38 -20 75
+river_80 -10960 -10660 80 28 -22 75
+cedeira_hills_50 -11500 -10500 103 45 -2.6 80
+castle_60 -12060 -10760 62 325 -28 70
+peixeira -11378 -10702 9 351 2 55
+harbour_water -11930 -10850 3 285 3 75
+perch_view -12000.605 -11481.206 26.2 20 -4 85

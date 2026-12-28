@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Rebuilds the detailed cliff of O Limo from limo_1m (tools/geo/run). Usage:
+#   run                  textures, meshes and height raster in ~/.cache/arela/derived
+#   run coast            the strip from Vilarrube to Ortegal, its woods, houses, harbour and roads
+#   run bed              the relief around the strip, after a change of works.py (part of coast)
+#   run preview [view..] renders in ~/.cache/arela/shots/rock
+#   run both [view..]    meshes and renders in one turn of the machine-wide lock
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+cd "$root"
+export UV_PROJECT_ENVIRONMENT=$HOME/.cache/arela/venv/$(basename "$root")
+export PYTHONPYCACHEPREFIX=$HOME/.cache/arela/pycache/$(basename "$root")
+export HEAVY_TIMEOUT=${HEAVY_TIMEOUT:-8m}
+py=(uv run --locked python tools/rock/cliff.py)
+blender=(flatpak run "--filesystem=$root:ro" "--filesystem=$HOME/.cache/arela"
+  org.blender.Blender -b --python-exit-code 1 -P "$here/preview.py" --)
+what=${1:-all}; [ $# -eq 0 ] || shift
+case $what in
+  all)
+    "${py[@]}" textures
+    scripts/heavy 4 rock-mesh "${py[@]}" mesh ;;
+  coast)
+    cat ~/.cache/arela/derived/strip/*.{f32,png} >/dev/null
+    export HEAVY_TIMEOUT=12m
+    scripts/heavy 12 rock-coast "${py[@]%cliff.py}coast.py" all
+    scripts/heavy 4 rock-bed "${py[@]%cliff.py}bed.py"
+    scripts/heavy 8 rock-town "${py[@]%cliff.py}town.py"
+    scripts/heavy 8 rock-village "${py[@]%cliff.py}village.py" ;;
+  bed) scripts/heavy 4 rock-bed "${py[@]%cliff.py}bed.py" ;;
+  preview) scripts/heavy 7 rock-preview "${blender[@]}" "$@" ;;
+  both) scripts/heavy 7 rock-both "$here/run" locked "$@" ;;
+  locked) # inside the lock
+    "${py[@]}" mesh
+    "${blender[@]}" "$@" ;;
+  *) sed -n '2,7p' "$0" >&2; exit 2 ;;
+esac

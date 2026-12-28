@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Captures of the sky at many hours and weathers in one run.  scripts/ue-sky <output folder> [names, a regex] [extra arguments]
+#   The cameras are those of unreal/Arela/Shots/sky.txt.  SHOT_SIZE (default 1920x1080)
+#   Time-lapse, one picture a frame: scripts/ue-sky <folder> <one name> -ArelaLapse=<from hour>,<to>,<frames> -UseFixedTimeStep -FPS=30
+[ $# -ge 1 ] || { sed -n '2,4p' "$0" >&2; exit 2; }
+out=$(readlink -m "$1") names=${2:-.}
+shift $(($# > 1 ? 2 : 1))
+. "$(dirname "$(readlink -f "$0")")/ue-env"
+size=${SHOT_SIZE:-1920x1080}
+mkdir -p "$out"
+grep -v '^#' unreal/Arela/Shots/sky.txt | grep -E "$names" > "$out/cameras.txt"
+run_editor 12 "ue-sky-$wt" "${offscreen[@]}" "-ResX=${size%x*}" "-ResY=${size#*x}" \
+  "-ArelaShotsSky=$out/cameras.txt" "-ArelaOut=$out" "$@" > "$out/log.txt" 2>&1
+find "$out" -name '*.png' | wc -l

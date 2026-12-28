@@ -1,0 +1,7 @@
+# Symlinks to ~/.cache/arela/ue made by scripts/ue-setup.
+/Binaries
+/Intermediate
+/Saved
+/DerivedDataCache
+/Build
+/Content/Generated

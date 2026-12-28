@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# A recorded flight again, at David's settings (4K output, drawn at half): video, frame times and jumps of light.
+#   scripts/ue-replay <flight> <output folder> [from s] [length s, default 60]
+#   ONLY=film or ONLY=times does half the work.  Flights: flights/*, or the flight.txt that scripts/play leaves in
+#   ~/.cache/arela/ue/<worktree>/Saved/Arela/<date>/
+[ $# -ge 2 ] || { sed -n '2,5p' "$0" >&2; exit 2; }
+flight=$(readlink -f "$1") out=$(readlink -m "$2") from=${3:-0} length=${4:-60}
+. "$(dirname "$(readlink -f "$0")")/ue-env"
+mkdir -p "$out"
+read -ra settings <<<"$(sed -n 's/^args //p' "$flight")"
+args=("${offscreen[@]}" -ResX=3840 -ResY=2160 -dpcvars=r.ScreenPercentage=50 "${settings[@]}"
+  "-ArelaReplay=$flight" "-ArelaFrom=$from" "-ArelaFor=$length")
+
+if [ "${ONLY:-}" != times ]; then # drawn slower than it is seen, never skipping a picture
+  rm -f "$out"/{pictures,video.mp4}
+  mkfifo "$out/pictures"
+  # shellcheck disable=SC2016
+  scripts/heavy 12 "ue-replay-$wt" bash -c '
+    out=$1; shift
+    ffmpeg -loglevel error -y -vaapi_device "$(ls /dev/dri/renderD* | head -1)" -f rawvideo -pix_fmt bgra \
+      -s 3840x2160 -r 60 -i "$out/pictures" -vf format=nv12,hwupload -c:v h264_vaapi -qp 20 "$out/video.mp4" &
+    "$@" "-ArelaFilm=$out/pictures" "-ArelaOut=$out/film" > "$out/film.log" 2>&1
+    [ -s "$out/video.mp4" ] || timeout 2 cat "$out/pictures" >/dev/null # nothing was drawn: let go of ffmpeg
+    wait' _ "$out" env "UE-LocalDataCachePath=$HOME/.cache/arela/ue/ddc" "$editor" "$project" "${terrain[@]}" "${args[@]}"
+  rm -f "$out/pictures"
+  scripts/heavy 4 "light-jumps-$wt" python3 scripts/light-jumps.py "$out/video.mp4" "$out/light.csv" | tee "$out/light.txt"
+fi
+if [ "${ONLY:-}" != film ]; then # in real time, at most 60 a second, as he plays
+  run_editor 12 "ue-replay-$wt" "${args[@]}" "-ArelaOut=$out/times" > "$out/times.log" 2>&1
+  cat "$out/times/summary.txt"
+fi

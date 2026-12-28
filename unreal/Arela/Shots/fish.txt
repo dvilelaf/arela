@@ -1,0 +1,7 @@
+# Signs of a school (1899 E, 1394 N): scripts/ue-demo needs no bird here; use -ArelaShots=<this file>
+# name        east  north  up  azimuth elevation fov
+fish_above    1899   1372   16    0   -38   60
+fish_near     1880   1330   45   16   -30   60
+fish_flock    1830   1290   32   34    -4   50
+fish_far      1700   1050  220   30   -30   60
+fish_cliff    1500    800  420   34   -32   60

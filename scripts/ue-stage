@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# The bird in the poses of a stage file, one capture each.  scripts/ue-stage <file> <output folder> [extra arguments]
+[ $# -ge 2 ] || { sed -n '2p' "$0" >&2; exit 2; }
+file=$(readlink -f "$1") out=$(readlink -m "$2")
+shift 2
+. "$(dirname "$(readlink -f "$0")")/ue-env"
+size=${SHOT_SIZE:-1920x1080}
+mkdir -p "$out"
+run_editor 12 "ue-stage-$wt" "${offscreen[@]}" "-ResX=${size%x*}" "-ResY=${size#*x}" \
+  "-ArelaStage=$file" "-ArelaOut=$out" "$@" > "$out/log.txt" 2>&1
+grep -a "LogArelaDirector: Display" "$out/log.txt" | sed 's/.*Display: //'

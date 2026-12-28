@@ -1,0 +1,19 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "",
+	"Description": "",
+	"Modules": [
+		{ "Name": "Arela", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "ArelaOpening", "Type": "Runtime", "LoadingPhase": "PreLoadingScreen" },
+		{ "Name": "ArelaCard", "Type": "Runtime", "LoadingPhase": "PostConfigInit", "PlatformAllowList": [ "Win64" ] }
+	],
+	"Plugins": [
+		{ "Name": "AndroidFileServer", "Enabled": false },
+		{ "Name": "AIAssistant", "Enabled": false },
+		{ "Name": "ModelContextProtocol", "Enabled": false },
+		{ "Name": "EnhancedInput", "Enabled": true },
+		{ "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "GeometryScripting", "Enabled": true, "TargetAllowList": [ "Editor" ] }
+	]
+}

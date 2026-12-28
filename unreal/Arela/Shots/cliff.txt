@@ -1,0 +1,12 @@
+# The views of tools/rock/preview.py, then the border of the detailed square and a last one towards the south.
+# name east north up azimuth elevation fov
+sea           180.0   700.0    45.0  109.5   12.5  65
+sea_south     -20.0    60.0    60.0  118.1   25.1  65
+wall_north    915.1   526.5   352.0  113.9  -19.3  74
+wall_west     424.8  -447.3   273.9  121.2  -19.3  74
+buttress      773.3   277.8   305.7  187.6  -19.3  74
+crags         521.3  -347.6   382.4   65.5  -19.3  65
+shore          60.0  -400.0    16.0  127.9    7.4  74
+edge         1010.0   250.0   480.0  344.2  -30.5  74
+border       1380.0  -700.0   530.4  150.2  -22.8  74
+border_low    700.0 -1080.0   538.9  326.3  -12.2  74

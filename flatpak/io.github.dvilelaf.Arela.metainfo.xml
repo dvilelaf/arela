@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.dvilelaf.Arela</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT AND CC-BY-4.0 AND CC-BY-SA-4.0 AND LicenseRef-proprietary</project_license>
+  <name>Arela</name>
+  <summary>Fly along the coast of Galicia</summary>
+  <summary xml:lang="es">Vuela por la costa de Galicia</summary>
+  <summary xml:lang="gl">Voa pola costa de Galicia</summary>
+  <developer id="github.com/dvilelaf">
+    <name>Toxolabs</name>
+  </developer>
+  <description>
+    <p>Fly along the real coast of Galicia, from Vilarrube to Cabo Ortegal: the cliffs of A Capelada, some of the highest in Europe, Cedeira and its ria. You are Nor, a gannet; or Rai, a peregrine falcon; or Bris, a gull.</p>
+    <p>Drop from the top of the cliff, enter the sea like an arrow, wait on a rock for the sun to set. Choose any hour of the day and the weather of the place: sun and clouds, northeast wind, calm, fog and storm.</p>
+    <p>There is nothing to win. It is free, with no ads, accounts or purchases. Play with a gamepad, or with keyboard and mouse.</p>
+    <p>The code is MIT; our own models, music and pictures are CC BY 4.0, some assets have other licences, and the Unreal® Engine parts belong to Epic Games: see LICENSE-ASSETS.md and NOTICES.md in the download.</p>
+    <p xml:lang="es">Vuela por la costa real de Galicia, de Vilarrube al cabo Ortegal: los acantilados de A Capelada, de los más altos de Europa, Cedeira y su ría. Eres Nor, un alcatraz; o Rai, un halcón peregrino; o Bris, una gaviota.</p>
+    <p xml:lang="es">Déjate caer desde lo alto del acantilado, entra en el mar como una flecha, espera en una roca a que se ponga el sol. Elige cualquier hora del día y el tiempo del lugar: sol y nubes, nordés, calma, niebla y tormenta.</p>
+    <p xml:lang="es">No hay nada que ganar. Es gratis, y no tiene anuncios, cuentas ni compras. Juega con mando, o con teclado y ratón.</p>
+    <p xml:lang="es">El código es MIT; nuestros modelos, música e imágenes son CC BY 4.0, algunos recursos tienen otra licencia, y las partes de Unreal® Engine son de Epic Games: mira LICENSE-ASSETS.md y NOTICES.md en la descarga.</p>
+    <p xml:lang="gl">Voa pola costa real de Galicia, de Vilarrube ao cabo Ortegal: os cantís da Capelada, dos máis altos de Europa, Cedeira e a súa ría. Es Nor, un mascato; ou Rai, un falcón peregrino; ou Bris, unha gaivota.</p>
+    <p xml:lang="gl">Déixate caer desde o alto do cantil, entra no mar coma unha frecha, agarda nunha rocha a que se poña o sol. Escolle calquera hora do día e o tempo do lugar: sol e nubes, nordés, calma, néboa e treboada.</p>
+    <p xml:lang="gl">Non hai nada que gañar. É de balde, e non ten anuncios, contas nin compras. Xoga cun mando, ou con teclado e rato.</p>
+    <p xml:lang="gl">O código é MIT; os nosos modelos, música e imaxes son CC BY 4.0, algúns recursos teñen outra licenza, e as partes de Unreal® Engine son de Epic Games: mira LICENSE-ASSETS.md e NOTICES.md na descarga.</p>
+  </description>
+  <launchable type="desktop-id">io.github.dvilelaf.Arela.desktop</launchable>
+  <url type="homepage">https://github.com/dvilelaf/arela</url>
+  <url type="bugtracker">https://github.com/dvilelaf/arela/issues</url>
+  <releases>
+    <release version="0.1.0" date="2026-12-28">
+      <description>
+        <p>The first one.</p>
+        <ul>
+          <li>The real coast of Galicia from Vilarrube to Cabo Ortegal.</li>
+          <li>Three birds: a gannet, a peregrine falcon and a gull.</li>
+          <li>Any hour of the day, and the weather of the place.</li>
+          <li>Gamepad, or keyboard and mouse; in Galician, Spanish and English.</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-cartoon">none</content_attribute>
+    <content_attribute id="violence-fantasy">none</content_attribute>
+    <content_attribute id="violence-realistic">none</content_attribute>
+    <content_attribute id="violence-bloodshed">none</content_attribute>
+    <content_attribute id="violence-sexual">none</content_attribute>
+    <content_attribute id="drugs-alcohol">none</content_attribute>
+    <content_attribute id="drugs-narcotics">none</content_attribute>
+    <content_attribute id="drugs-tobacco">none</content_attribute>
+    <content_attribute id="sex-nudity">none</content_attribute>
+    <content_attribute id="sex-themes">none</content_attribute>
+    <content_attribute id="sex-homosexuality">none</content_attribute>
+    <content_attribute id="sex-prostitution">none</content_attribute>
+    <content_attribute id="sex-adultery">none</content_attribute>
+    <content_attribute id="sex-apparel-nudity">none</content_attribute>
+    <content_attribute id="language-profanity">none</content_attribute>
+    <content_attribute id="language-humor">none</content_attribute>
+    <content_attribute id="language-discrimination">none</content_attribute>
+    <content_attribute id="social-chat">none</content_attribute>
+    <content_attribute id="social-info">none</content_attribute>
+    <content_attribute id="social-audio">none</content_attribute>
+    <content_attribute id="social-location">none</content_attribute>
+    <content_attribute id="social-contacts">none</content_attribute>
+    <content_attribute id="money-purchasing">none</content_attribute>
+    <content_attribute id="money-gambling">none</content_attribute>
+  </content_rating>
+  <provides>
+    <binary>arela</binary>
+  </provides>
+  <categories>
+    <category>Game</category>
+    <category>Simulation</category>
+  </categories>
+</component>

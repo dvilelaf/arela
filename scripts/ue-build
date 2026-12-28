@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Compiles the editor target and creates Content/Generated when its scripts or its data have changed.
+. "$(dirname "$(readlink -f "$0")")/ue-env"
+scripts/ue-setup
+# UBA, Epic's executor, fails on renames through our symlinks and listens on the network.
+scripts/heavy 12 "ue-build-$wt" "$ue/Build/BatchFiles/Linux/Build.sh" \
+  ArelaEditor Linux Development "-project=$project" -MaxParallelActions=6 -NoUBA -NoUBALocal -WaitMutex
+run_script() { # run_script <name> [GiB]: a Python script inside the editor
+  local log=$cache/$1.log
+  run_editor "${2:-12}" "ue-$1-$wt" -run=pythonscript "-script=$repo/unreal/Arela/Scripts/$1.py" \
+    -AllowCommandletRendering -RenderOffscreen -vulkan -unattended -nosplash -stdout -FullStdOutLogOutput > "$log" 2>&1 ||
+    { grep -aE 'Error|Traceback' "$log" | head -20; exit 1; }
+  grep -aq 'Python script executed successfully' "$log" || { echo "see $log" >&2; exit 1; }
+}
+generated=$cache/Content/Generated
+# records <folder> <assets...>: .made.json as it was, with what that worktree wrote in its own about these assets.
+# Without it the next import would make all of them again, ground included.
+records() {
+  python3 - "$cache/made.before" "$generated/Limo/.made.json" "$@" <<'END'
+import json, sys
+from pathlib import Path
+before, mine, other = (Path(x) for x in sys.argv[1:4])
+made, more = (json.loads(x.read_text() or "{}") for x in (before, other / "Limo/.made.json"))
+names = [f"/Game/Generated/{x.removesuffix('.uasset')}" for x in sys.argv[4:]]
+taken = lambda path: any(path == name or path.startswith(name + "/") for name in names)
+kept = {path: key for path, key in made.items() if not taken(path)}
+mine.write_text(json.dumps(kept | {path: key for path, key in more.items() if taken(path)}, indent=1))
+END
+}
+# borrow <mark> <key> <assets...>: takes them from another worktree that made them from the same sources. They
+# are hard links: no disk, and no hour of imports. Unreal saves by replacing files, so nobody spoils the others;
+# the scripts write over .made.json, so that one is a copy.
+borrow() {
+  local mark=$1 key=$2 from; shift 2
+  cat "$generated/Limo/.made.json" > "$cache/made.before" 2>/dev/null || true
+  for from in "$HOME"/.cache/arela/ue/*/Content/Generated; do
+    [ "$from" != "$generated" ] && [ "$key" = "$(cat "$from/$mark" 2>/dev/null)" ] || continue
+    (cd "$generated" && rm -rf "$@" "$mark")
+    (cd "$from" && cp -al "$@" "$mark" "$generated/") &&
+      find "$generated" \( -name .made.json -o -name "$mark" \) -exec cp --remove-destination {} {}.own \; -exec mv {}.own {} \; &&
+      records "$from" "$@" && echo "$mark borrowed from $from" && return 0
+  done
+  return 1
+}
+# The birds and the fish, then the materials of the splashes and the sea from inside.
+bird() { cat unreal/Arela/Scripts/{gannet,kit}.py; sha256sum assets/{gannet,falcon,gull}/* 2>/dev/null || true; }
+if ! cmp -s <(bird) "$generated/.gannet"; then
+  run_script gannet
+  bird > "$generated/.gannet"
+  rm -f "$generated/.life"
+fi
+if ! cmp -s unreal/Arela/Scripts/life.py "$generated/.life"; then
+  run_script life
+  cp unreal/Arela/Scripts/life.py "$generated/.life"
+fi
+pictures=(T_{coast_16m,heath,rock_dark,rock_ochre,sand_wet,scree,scrub,strip_colour,strip_cover,strip_ways}.uasset) # of limo.py
+# The music as the game reads it, and the ground: needs the results of tools/geo/run and tools/rock/run.
+export UV_PROJECT_ENVIRONMENT=$HOME/.cache/arela/venv/$wt PYTHONPYCACHEPREFIX=$HOME/.cache/arela/pycache/$wt
+uv run --quiet --locked python tools/music/make.py files
+finish=(uv run --quiet --locked python tools/rock/finish.py)
+"${finish[@]}" check || scripts/heavy 12 "rock-finish-$wt" "${finish[@]}"
+derived=${ARELA_DERIVED:-$HOME/.cache/arela/derived}
+key=$(cat unreal/Arela/Scripts/{limo.py,ground.hlsl} "$derived"/{limo_ready/made.txt,strip/{cover,ways}.png} | sha256sum)
+if [ "$key" != "$(cat "$generated/.limo" 2>/dev/null)" ] &&
+  ! borrow .limo "$key" Limo M_Terrain.uasset M_Cliff.uasset M_Grass.uasset MPC_Ground.uasset "${pictures[@]}"; then
+  run_script limo
+  echo "$key" > "$generated/.limo"
+fi
+# The strip from Vilarrube to Ortegal: needs `tools/geo/run` and `tools/rock/run coast`.
+strip=$derived/strip
+key=$(cat unreal/Arela/Scripts/{coast.py,limo.py} "$strip"/{tiles,things}/made.txt "$strip"/things/village.txt | sha256sum)
+if [ "$key" != "$(cat "$generated/.coast" 2>/dev/null)" ] &&
+  ! borrow .coast "$key" Coast M_House.uasset M_Tree.uasset; then
+  for _ in {1..40}; do # some minutes of tiles each time
+    run_script coast 12
+    if grep -aq 'arela: coast ready' "$cache/coast.log"; then break; fi
+  done
+  grep -aq 'arela: coast ready' "$cache/coast.log"
+  echo "$key" > "$generated/.coast"
+fi
+# What has a mesh of its own: the Garita da Herbeira, on the ground of the strip, and the beacon of Media Mar.
+key=$(cat unreal/Arela/Scripts/{alone,limo}.py tools/rock/{garita,baliza,harbour,landmarks,glb}.py "$strip/tiles/made.txt" | sha256sum)
+if [ "$key" != "$(cat "$generated/.alone" 2>/dev/null)" ]; then
+  export ARELA_ALONE=$cache/alone
+  mkdir -p "$ARELA_ALONE"
+  uv run --quiet --locked python tools/rock/garita.py "$ARELA_ALONE/Garita.glb"
+  uv run --quiet --locked python tools/rock/baliza.py "$ARELA_ALONE"/{Baliza,Arrecife}.glb
+  run_script alone
+  echo "$key" > "$generated/.alone"
+fi
+# The woods: needs `tools/trees/run`.
+key=$(cat unreal/Arela/Scripts/{trees.py,tree.hlsl,limo.py} "$strip"/forest/{models.txt,*_0.glb,*_fine.glb,{gorse,heather,fern}_*.glb} | sha256sum)
+if [ "$key" != "$(cat "$generated/.trees" 2>/dev/null)" ]; then
+  run_script trees 12
+  echo "$key" > "$generated/.trees"
+fi
+sources() { cat unreal/Arela/Scripts/{generate.py,sea.py,shore.hlsl,shore_read.hlsl}; } # generate.py runs sea.py
+if ! cmp -s <(sources) "$generated/.made"; then
+  run_script generate
+  sources > "$generated/.made"
+fi
+if ! cmp -s unreal/Arela/Scripts/sky.py "$generated/.sky"; then
+  run_script sky
+  cp unreal/Arela/Scripts/sky.py "$generated/.sky"
+fi

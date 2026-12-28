@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Arela
+Comment=Fly along the coast of Galicia
+Comment[es]=Vuela por la costa de Galicia
+Comment[gl]=Voa pola costa de Galicia
+Exec=arela
+Icon=io.github.dvilelaf.Arela
+Terminal=false
+Categories=Game;Simulation;
+Keywords=arela;gannet;falcon;gull;bird;flight;Galicia;
+PrefersNonDefaultGPU=true

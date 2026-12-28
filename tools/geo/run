@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Regenerates all the terrain: rasters, orthophotos and masks in ~/.cache/arela/derived, pictures in
+# ~/.cache/arela/shots/geo. Downloads are cached; only the processing takes the machine-wide lock.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export UV_PROJECT_ENVIRONMENT=$HOME/.cache/arela/venv/$(basename "$PWD")
+export PYTHONPYCACHEPREFIX=$HOME/.cache/arela/pycache/$(basename "$PWD")
+build=(uv run --locked python tools/geo/build.py)
+"${build[@]}" download
+# The LiDAR of O Limo is downloaded by hand (docs/data.md).
+scripts/heavy 7 geo-lidar "${build[@]%build.py}lidar.py"
+# scripts/heavy reads the disk with idle priority, which can starve: bring the tiles to memory first.
+cat ~/.cache/arela/data/geo/*/*.npy >/dev/null
+scripts/heavy 8 geo-process "${build[@]}" process
+"${build[@]}" pictures
+"${build[@]%build.py}measure.py"
+# The strip from Vilarrube to Ortegal.
+"${build[@]%build.py}strip.py" download
+scripts/heavy 10 geo-strip "${build[@]%build.py}strip.py" cover
+# Roads and rivers of the strip, as lines.
+"${build[@]%build.py}lines.py"
+# The roofs, close enough to see their colour.
+"${build[@]%build.py}roofs.py"

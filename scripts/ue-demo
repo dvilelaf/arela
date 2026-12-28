@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Scripted flight with captures and frame times.  scripts/ue-demo <output folder> [seconds] [extra arguments]
+#   DEMO_SIZE (default 2560x1440), UNCAPPED=1 to measure frame times (60 s at most)
+[ $# -ge 1 ] || { sed -n '2,3p' "$0" >&2; exit 2; }
+out=$(readlink -m "$1") seconds=${2:-30}
+shift $(($# > 1 ? 2 : 1))
+. "$(dirname "$(readlink -f "$0")")/ue-env"
+size=${DEMO_SIZE:-2560x1440}
+mkdir -p "$out"
+run_editor 12 "ue-demo-$wt" "${offscreen[@]}" "-ResX=${size%x*}" "-ResY=${size#*x}" \
+  "-ArelaDemo=$seconds" "-ArelaOut=$out" "$@" > "$out/log.txt" 2>&1
+cat "$out/summary.txt"

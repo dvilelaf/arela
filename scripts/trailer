@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# What the README shows of the trailer, from a finished one.
+#   scripts/trailer video <trailer.mp4> <out.mp4>            under 10 MB, what GitHub plays inline for a free account
+#   scripts/trailer preview <trailer.mp4> <out.webp> <start+length>...   silent and in a loop, under 8 MB; in seconds
+set -euo pipefail
+if [ -z "${ARELA_TRAILER:-}" ]; then
+  export ARELA_TRAILER=1 HEAVY_WAIT=${HEAVY_WAIT:-20000}
+  exec "$(dirname "$(readlink -f "$0")")/heavy" 2 trailer "$(readlink -f "$0")" "$@"
+fi
+what=$1 in=$2 out=$3; shift 3
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp"/*; rmdir "$tmp"' EXIT
+if [ "$what" = video ]; then
+  long=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$in")
+  rate=$(awk -v s="$long" 'BEGIN{print int(9600000 * 8 / s - 128000 - 12000)}')
+  x264=(-vf "scale=-2:720:flags=lanczos,fps=30,format=yuv420p" -c:v libx264 -preset veryslow -b:v "$rate"
+    -maxrate $((rate * 5 / 2)) -bufsize $((rate * 4)) -passlogfile "$tmp/pass" -threads 4)
+  ffmpeg -v error -y -i "$in" "${x264[@]}" -pass 1 -an -f null /dev/null
+  ffmpeg -v error -y -i "$in" "${x264[@]}" -pass 2 -c:a aac -b:a 128k -map_metadata -1 -movflags +faststart "$out"
+  most=10000000
+else
+  cut='' n=0
+  for part; do
+    cut+="[0:v]trim=start=${part%+*}:duration=${part#*+},setpts=PTS-STARTPTS[p$n];"; n=$((n + 1))
+  done
+  for ((i = 0; i < n; i++)); do cut+="[p$i]"; done
+  cut+="concat=n=$n,fps=15,scale=800:-2:flags=lanczos"
+  for quality in 80 70 60 50 40; do
+    ffmpeg -v error -y -threads 4 -i "$in" -filter_complex "$cut" -an -c:v libwebp_anim -quality $quality -compression_level 5 -loop 0 "$out"
+    [ "$(stat -c %s "$out")" -ge 8000000 ] || break
+  done
+  echo "quality $quality"
+  most=8000000
+fi
+size=$(stat -c %s "$out")
+echo "$size bytes  $out"
+[ "$size" -lt $most ]

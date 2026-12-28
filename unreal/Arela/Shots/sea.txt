@@ -1,0 +1,20 @@
+# name east north up azimuth elevation fov. The sun is in the west (275): "back" looks at it. The low ones
+# are some 2 m over the crests of a fresh breeze.
+# The first picture is taken before the exposure settles: not to be judged.
+start         -900  1500   30  285   -4  75
+low_back      -900  1500  4.5  285   -4  75
+low_front     -900  1500  4.5  105   -2  75
+mid_back      -900  1500   30  280  -10  75
+mid_front    -1500  1500   30  115   -8  75
+high_back     -900  1500  500  285  -22  75
+high_front   -2500  1800  500  120  -20  75
+foot           440   520   10  150    0  75
+shore_high     300   900   90  165  -22  75
+# The swell on the shore, from 30 and 150 m, and its lines from the air.
+limo_30        374   354   30  119  -20  75
+limo_150       188   528  150  125  -22  75
+vila_30     -12399 -12156  30   93  -20  75
+vila_150    -12642 -12081 150   99  -22  75
+cedeira_150 -10895 -11065 150   29  -22  75
+lines_150      200  1800  150  300  -14  75
+ortegal_30    3700  2350   40  140  -12  75

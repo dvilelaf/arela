@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# The only way to start heavy work (compilers, Unreal, Blender renders, big geodata jobs).
+#   scripts/heavy <GiB of RAM> <label> <command...>
+# One job at a time on this machine, light ones too, and none starts while the disk is choked: on 28 December
+# 2026 a build, clang-tidy, tests and a big copy together left the desktop without disk for minutes. It waits for memory and runs the command in a cgroup that cannot exceed the given RAM, at low priority, on 12
+# of the 16 threads (4 of them if light), with a time limit.
+#   HEAVY_GIB: this much RAM instead of the one asked, for a job whose real peak is known
+#   HEAVY_LANE=light: beside a heavy one, on 4 threads, one at a time (for encoding and packing while the card films)
+#   HEAVY_TIMEOUT (default 45m)   HEAVY_WAIT seconds to wait for lock and memory (default 7200)
+set -euo pipefail
+[ $# -ge 3 ] || { sed -n '2,10p' "$0" >&2; exit 2; }
+gib=${HEAVY_GIB:-$1} label=$2; shift 2
+[[ $gib =~ ^[0-9]+$ ]] && [ "$gib" -ge 1 ] && [ "$gib" -le 18 ] || { echo "heavy: RAM must be 1-18 GiB" >&2; exit 2; }
+wait=${HEAVY_WAIT:-7200} log=/tmp/arela-heavy.log
+note() { echo "$(date '+%F %T') [$label] $*" | tee -a "$log" >&2; }
+avail() { awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo; }
+# Room for the job and 3.5 GiB for the light job and the rest of the desktop; scripts/watchdog guards what is left.
+# What the running jobs may still take counts as taken, or two that start small fill the memory together.
+slice=/sys/fs/cgroup/user.slice/user-$UID.slice/user@$UID.service/arela.slice
+promised() {
+  local d max now sum=0
+  for d in "$slice"/arela-*.scope; do
+    max=$(cat "$d/memory.max" 2>/dev/null) && now=$(cat "$d/memory.current" 2>/dev/null) || continue
+    [ "$max" = max ] || [ "$max" -le "$now" ] || sum=$((sum + max - now))
+  done
+  echo "$sum"
+}
+fits() {
+  awk -v g="${1:-$gib}" -v p="$(promised)" '/MemAvailable/{a = $2 / 1048576
+    exit !(a >= g + (g > 4 ? 3.5 : 3) && a - p / 1073741824 >= g + 1)}' /proc/meminfo
+}
+disk() { df --output=avail -BG "$HOME" | tail -1 | tr -dc 0-9; }
+# scripts/play goes first: while a player waits, whoever gets a turn gives it back.
+player=/tmp/arela-player.pid
+# A file /tmp/arela-pause or /tmp/arela-pause-<who> stops everybody but the player; each one removes only its own.
+# /tmp/arela-first, one label per line, best first: while a job with one of those labels queues, the others let it
+# pass, unless it has no room yet.
+waiting() { [ "${HEAVY_PLAYER:-}" != 1 ] && { compgen -G "/tmp/arela-pause*" >/dev/null || playing || choked || behind; }; }
+# Share of the last 10 s in which everything stood waiting for the disk, in %.
+choked() { awk '/^full/{sub("avg10=", "", $2); exit !($2 >= 20)}' /proc/pressure/io; }
+behind() {
+  local first needs
+  [ -s /tmp/arela-first ] && [ "$gib" -gt 4 ] || return 1 # short ones pass
+  while read -r first; do
+    [ "$first" != "$label" ] || return 1
+    [ -n "$first" ] || continue
+    needs=$(pgrep -af "^bash scripts/heavy [0-9]+ $first " | head -1 | cut -d' ' -f4)
+    [ -z "$needs" ] || ! fits "$needs" || return 0
+  done </tmp/arela-first
+  return 1
+}
+playing() { [ -s "$player" ] && kill -0 "$(cat "$player")" 2>/dev/null; }
+if [ "${HEAVY_PLAYER:-}" = 1 ]; then echo $$ >"$player"; trap 'rm -f "$player"' EXIT; fi
+lane=heavy cpus=0-5,8-13
+if [ "${HEAVY_LANE:-}" = light ] && [ "${HEAVY_PLAYER:-}" != 1 ]; then lane=light cpus=6,7,14,15; fi
+exec 9>/tmp/verify-$lane.lock
+flock -w "$wait" 9 || { note "gave up waiting for the lock"; exit 75; }
+while waiting; do
+  flock -u 9; sleep 5
+  flock -w "$wait" 9 || { note "gave up waiting for the lock"; exit 75; }
+done
+end=$((SECONDS + wait))
+# If a wrapper is killed its job lives on and the lock is lost, so look for running jobs as well.
+root=/sys/fs/cgroup/user.slice/user-$UID.slice/user@$UID.service/arela.slice
+running() {
+  local procs pid
+  for procs in "$root"/arela-$lane-*.scope/cgroup.procs; do
+    [ -r "$procs" ] || continue
+    while read -r pid; do
+      [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = timeout ] && return 0
+    done <"$procs"
+  done
+  return 1
+}
+while running || waiting; do # a player may have come meanwhile
+  [ $SECONDS -lt $end ] || waiting || { note "another job is still running"; exit 75; }
+  flock -u 9; sleep 3
+  flock -w "$wait" 9 || { note "gave up waiting for the lock"; exit 75; }
+done
+# Without room it gives its turn back, so that smaller jobs can go on meanwhile.
+until fits; do
+  [ $SECONDS -lt $end ] || { note "not enough memory: $(avail) GiB available"; exit 75; }
+  flock -u 9; sleep 15
+  flock -w "$wait" 9 || { note "gave up waiting for the lock"; exit 75; }
+  while waiting || running; do flock -u 9; sleep 5; flock -w "$wait" 9 || exit 75; done
+done
+[ "$(disk)" -ge 60 ] || { note "less than 60 GiB free on the system disk"; exit 75; }
+note "start: ${gib} GiB cap, $(avail) GiB available: $*"
+unit=arela-$lane-$label-$$ rc=0
+PATH=$(cd "$(dirname "$0")" && pwd)/inside:$PATH # a flatpak that stays inside the limit
+systemd-run --user --scope --quiet --collect --slice=arela.slice --unit="$unit" \
+  -p MemoryMax="${gib}G" -p MemorySwapMax=512M -p TasksMax=4096 \
+  nice -n 12 ionice -c 3 taskset -c "$cpus" timeout -k 30 "${HEAVY_TIMEOUT:-45m}" "$@" 9>&- || rc=$?
+systemctl --user stop "$unit.scope" 2>/dev/null || true # leftovers such as shader servers
+note "end: exit $rc, $(avail) GiB available"
+exit $rc

@@ -1,0 +1,25 @@
+# shellcheck shell=bash disable=SC2034
+# Sourced by the ue-* scripts: paths shared by all of them.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+repo=$PWD
+wt=$(basename "$repo")
+project=$repo/unreal/Arela/Arela.uproject
+ue=${UE_ROOT:-$HOME/UnrealEngine/5.9}/Engine
+cache=$HOME/.cache/arela/ue/$wt
+editor=$ue/Binaries/Linux/UnrealEditor
+[ -x "$editor" ] || { echo "Unreal is not in $ue (set UE_ROOT)" >&2; exit 1; }
+if pgrep -x unzip >/dev/null; then echo "The engine is still being extracted" >&2; exit 1; fi
+# ARELA_DERIVED: the game reads its ground from another folder of derived data.
+terrain=(${ARELA_DERIVED:+"-ArelaTerrain=$ARELA_DERIVED"})
+# Derived data in our cache, and few enough shader workers for 16 GiB.
+run_editor() { # run_editor <GiB> <label> <arguments after the project...>
+  local gib=$1 label=$2; shift 2
+  scripts/heavy "$gib" "$label" env "UE-LocalDataCachePath=$HOME/.cache/arela/ue/ddc" \
+    "$editor" "$project" "${terrain[@]}" "$@"
+}
+# Vulkan rendering without a window, on the discrete card.
+offscreen=(-game -RenderOffscreen -vulkan -unattended -nosplash -nosound -stdout -FullStdOutLogOutput)
+# The game caps itself at 60 frames a second: without it the GPU goes up to 98 C.
+# UNCAPPED=1 only to measure, for less than 60 s.
+if [ -n "${UNCAPPED:-}" ]; then offscreen+=(-ArelaUncapped); fi

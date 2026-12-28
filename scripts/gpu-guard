@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# gpu-guard <log> <program>: at the first hang of the graphics card it kills <program> (the start of its command
+# line) and leaves the lines of the kernel in <log>. The driver tries again every 10 s, and the whole desktop is
+# frozen until the program is gone. It runs until it is stopped or has killed.
+# GPU_GUARD_KERNEL=<file> is read in place of the log of the kernel, for tests.
+log=$1 program=$2
+if [ -n "${GPU_GUARD_KERNEL:-}" ]; then
+  follow=(tail -n0 -F "$GPU_GUARD_KERNEL")
+else
+  follow=(journalctl -kf -n0 -o short-iso)
+fi
+exec 3< <(exec "${follow[@]}" 2>/dev/null)
+child=$!
+trap 'kill "$child" 2>/dev/null' EXIT
+trap 'exit 0' TERM INT
+# Whose turn it is to go is known beforehand: once the card hangs, the command line of the program cannot be
+# read, and who asks for it waits with it.
+while true; do
+  pids=$(pgrep -f "^$program")
+  read -t 2 -r line <&3 || { [ $? -gt 128 ] && continue || break; }
+  [[ $line == *"ring gfx"*timeout* ]] || continue
+  [ -z "$pids" ] || kill -KILL $pids
+  { echo "$line"; echo "killed: $pids, $(date +%T.%N)"; timeout 2 cat <&3; } > "$log" # then, whose work it was
+  exit 0
+done
+echo "gpu-guard: the log of the kernel cannot be read" >&2
+exit 1

@@ -1,0 +1,15 @@
+# Perching, the dive into the water and the look of the bird: scripts/ue-stage unreal/Arela/Shots/nor2.txt <folder>
+# name       east  north   up  azimuth speed | roll pitch flap fold acro brake | seconds flap-phase | eye: azimuth up distance (0 = game camera)
+flare         968   541  -2.5   300  10    0    0    0    0   0 1   0.9  -1    -50  10  2.4
+stand         968   541  -2.5   300  10    0    0    0    0   0 1   7.0  -1    -60   6  1.7
+stand_back    968   541  -2.5   300  10    0    0    0    0   0 1   6.0  -1    150  20  1.7
+stand_near    968   541  -2.5   300  10    0    0    0    0   0 1   5.0  -1    -35   3  0.95
+stand_game    968   541  -2.5   300  10    0    0    0    0   0 1   6.0  -1      0   0  0
+preen         968   541  -2.5   300  10    0    0    0    0   0 1  13.0  -1    -60   8  1.5
+dive_game     566   300   420   330  25    0    0    0    1   0 0   2.5  -1      0   0  0
+dive_side     200   900   430   200  30    0    0    0    1   0 0   2.0  -1    -90   0  2.0
+dive_top      200   900   430   200  30    0    0    0    1   0 0   2.0  -1    -90  70  2.2
+glide_top     200   900   300   200  15    0    0    0    0   0 0   1.5  -1    -40  60  2.0
+head          200   900   300   200  15    0    0    0    0   0 0   1.5  -1    -55   6  0.75
+float         200   900   0.3   200   5    0    0    0    0   0 0   3.0  -1    -60  12  1.8
+float_top     200   900   0.3   200   5    0    0    0    0   0 0   3.0  -1   -120  45  1.8

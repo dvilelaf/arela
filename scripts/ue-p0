@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Engine stability test: cold starts, then one long run, on the discrete GPU without a window.
+#   scripts/ue-p0 <output folder> [starts, default 10] [seconds of the long run, default 900] [extra arguments]
+# Writes p0.tsv: run, exit code, seconds, peak VRAM and process RAM (MiB), device-lost and crash lines
+# in the log, amdgpu lines in the kernel log.
+[ $# -ge 1 ] || { sed -n '2,5p' "$0" >&2; exit 2; }
+out=$(readlink -m "$1") starts=${2:-10} long=${3:-900}
+shift $(($# > 3 ? 3 : $#))
+. "$(dirname "$(readlink -f "$0")")/ue-env"
+mkdir -p "$out"
+vram=$(grep -l 0x73bf /sys/class/drm/card[0-9]/device/device | head -1)
+vram=${vram%device}mem_info_vram_used
+table=$out/p0.tsv
+printf 'run\texit\tseconds\tvram_mib\tram_mib\tdevice_lost\tcrash\tkernel\n' > "$table"
+
+one() { # one <name> <seconds of flight> <arguments...>
+  local name=$1 seconds=$2 began=$SECONDS rc=0 peak_v=0 peak_r=0 v r since log pid
+  shift 2
+  since=$(date '+%F %T') log=$out/$name.log
+  HEAVY_TIMEOUT=$((seconds + 1200))s run_editor 12 "ue-p0-$wt" "${offscreen[@]}" -ResX=2560 -ResY=1440 \
+    "-ArelaDemo=$seconds" -ArelaRocks "-ArelaOut=$out/$name" "$@" > "$log" 2>&1 &
+  pid=$!
+  while kill -0 $pid 2>/dev/null; do
+    v=$(($(cat "$vram" || echo 0) / 1048576))
+    r=$({ ps -C UnrealEditor -o rss= || true; } | awk '{s+=$1} END {print int(s/1024)}')
+    if [ "$v" -gt $peak_v ]; then peak_v=$v; fi
+    if [ "$r" -gt "$peak_r" ]; then peak_r=$r; fi
+    sleep 1
+  done
+  wait $pid || rc=$?
+  printf '%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n' "$name" $rc $((SECONDS - began)) $peak_v $peak_r \
+    "$(grep -aciE 'device.?lost|VK_ERROR' "$log" || true)" "$(grep -aciE 'Fatal error|Signal [0-9]+ caught|Assertion failed' "$log" || true)" \
+    "$(journalctl -k --since "$since" --no-pager 2>/dev/null | grep -aciE 'amdgpu.*(timeout|reset|fault)' || true)" |
+    tee -a "$table"
+}
+for ((i = 1; i <= starts; i++)); do one "start$i" 10 "$@"; done
+if [ "$long" -gt 0 ]; then one long "$long" "$@"; fi

@@ -1,0 +1,5 @@
+# name east north up azimuth elevation fov
+sea_wall      250  1100   60  150    8  75
+rim          1000   -60  470  320  -20  75
+face          560   520  200  130    2  75
+herbeira    -1500 -1500  500  205  -10  75
