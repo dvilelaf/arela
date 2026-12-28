@@ -1,4 +1,4 @@
-[![Watch the trailer](docs/pictures/trailer.webp)](../../releases/download/v0.1.0/Arela-0.1.0-trailer.mp4)
+https://github.com/user-attachments/assets/eaf36d07-670d-49d1-a8cd-c2063f9006e9
 
 # Arela
 
